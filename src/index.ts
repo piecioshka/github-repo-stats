@@ -1,3 +1,6 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+
 import { withCache } from './api/cache';
 import { createHttpClient, HttpError, RateLimitError } from './api/http';
 import { collectStats } from './collect';
@@ -8,9 +11,12 @@ import { renderReport } from './render/console';
 import { buildJsonPayload } from './render/json';
 
 const USAGE = `Usage: github-repo-stats <owner>/<repo> [--json] [--no-color] [--no-cache]
+       github-repo-stats --help | --version
 
-Reads the optional GITHUB_TOKEN environment variable to raise rate limits
-and unlock the traffic section (requires push access to the repository).
+Reads the optional GITHUB_TOKEN environment variable (or GITHUB_TOKEN from a
+.env file in the current directory) to raise rate limits and unlock the
+traffic section (requires push access to the repository). GITHUB_API_URL
+(GitHub Enterprise) is read only from the shell environment, never from .env.
 
 API responses are cached in $XDG_CACHE_HOME/github-repo-stats (falling back
 to ~/.cache/github-repo-stats) for 12 hours; set CACHE_TTL_HOURS to change
@@ -40,6 +46,47 @@ async function printReport(options: CliOptions): Promise<void> {
   console.log(output);
 }
 
+function packageVersion(): string {
+  const pkg = JSON.parse(
+    readFileSync(join(__dirname, '..', 'package.json'), 'utf8'),
+  ) as { version: string };
+  return pkg.version;
+}
+
+function warnIgnoredEnv(ignored: string[]): void {
+  if (ignored.includes('GITHUB_API_URL')) {
+    console.error(
+      'Ignoring GITHUB_API_URL from .env: set it in the shell environment instead.',
+    );
+  }
+}
+
+// Handles --help and --version; returns the exit code, or null to continue.
+function runInfoFlag(options: CliOptions): number | null {
+  if (options.help) {
+    console.log(USAGE);
+    return 0;
+  }
+  if (options.version) {
+    console.log(packageVersion());
+    return 0;
+  }
+  return null;
+}
+
+async function runReport(options: CliOptions): Promise<number> {
+  // The .env file may hold GITHUB_TOKEN; it is read only for a valid report run.
+  warnIgnoredEnv(loadDotEnv());
+
+  try {
+    await printReport(options);
+    return 0;
+  } catch (error) {
+    console.error(describeFailure(error, options));
+    return 1;
+  }
+}
+
 export async function run(argv: string[]): Promise<number> {
   let options: CliOptions;
   try {
@@ -52,15 +99,5 @@ export async function run(argv: string[]): Promise<number> {
     throw error;
   }
 
-  // The .env file may hold GITHUB_TOKEN and GITHUB_API_URL; skip reading it
-  // entirely when the arguments are invalid anyway.
-  loadDotEnv();
-
-  try {
-    await printReport(options);
-    return 0;
-  } catch (error) {
-    console.error(describeFailure(error, options));
-    return 1;
-  }
+  return runInfoFlag(options) ?? runReport(options);
 }

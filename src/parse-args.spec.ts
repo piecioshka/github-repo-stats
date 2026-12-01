@@ -72,4 +72,18 @@ describe('parseCliArgs', () => {
       parseCliArgs(['--unknown', 'piecioshka/super-event-emitter']),
     ).toThrow(UsageError);
   });
+
+  it.each([['--help'], ['-h']])(
+    'recognizes %s without a repository',
+    (flag) => {
+      expect(parseCliArgs([flag])).toMatchObject({ help: true });
+    },
+  );
+
+  it.each([['--version'], ['-v']])(
+    'recognizes %s without a repository',
+    (flag) => {
+      expect(parseCliArgs([flag])).toMatchObject({ version: true });
+    },
+  );
 });

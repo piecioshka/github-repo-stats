@@ -15,26 +15,51 @@ describe('loadDotEnv', () => {
   afterEach(() => {
     rmSync(TMP_DIR, { recursive: true, force: true });
     delete process.env.GITHUB_REPO_STATS_SPEC_TOKEN;
+    delete process.env.GITHUB_TOKEN;
+    delete process.env.GITHUB_API_URL;
   });
 
-  it('loads variables from the file into process.env', () => {
-    writeFileSync(ENV_FILE, 'GITHUB_REPO_STATS_SPEC_TOKEN=from-file\n');
+  it('loads GITHUB_TOKEN from the file into process.env', () => {
+    delete process.env.GITHUB_TOKEN;
+    writeFileSync(ENV_FILE, 'GITHUB_TOKEN=from-file\n');
 
     loadDotEnv(ENV_FILE);
 
-    expect(process.env.GITHUB_REPO_STATS_SPEC_TOKEN).toEqual('from-file');
+    expect(process.env.GITHUB_TOKEN).toEqual('from-file');
   });
 
-  it('never overrides variables already present in the environment', () => {
-    process.env.GITHUB_REPO_STATS_SPEC_TOKEN = 'from-shell';
-    writeFileSync(ENV_FILE, 'GITHUB_REPO_STATS_SPEC_TOKEN=from-file\n');
+  it('never overrides GITHUB_TOKEN already present in the environment', () => {
+    process.env.GITHUB_TOKEN = 'from-shell';
+    writeFileSync(ENV_FILE, 'GITHUB_TOKEN=from-file\n');
 
     loadDotEnv(ENV_FILE);
 
-    expect(process.env.GITHUB_REPO_STATS_SPEC_TOKEN).toEqual('from-shell');
+    expect(process.env.GITHUB_TOKEN).toEqual('from-shell');
+  });
+
+  it('ignores GITHUB_API_URL, so a .env in a cloned repository cannot redirect the token', () => {
+    delete process.env.GITHUB_API_URL;
+    writeFileSync(
+      ENV_FILE,
+      'GITHUB_TOKEN=from-file\nGITHUB_API_URL=https://attacker.example\n',
+    );
+
+    const ignored = loadDotEnv(ENV_FILE);
+
+    expect(process.env.GITHUB_API_URL).toBeUndefined();
+    expect(ignored).toEqual(['GITHUB_API_URL']);
+  });
+
+  it('ignores every other variable from the file', () => {
+    writeFileSync(ENV_FILE, 'GITHUB_REPO_STATS_SPEC_TOKEN=from-file\n');
+
+    const ignored = loadDotEnv(ENV_FILE);
+
+    expect(process.env.GITHUB_REPO_STATS_SPEC_TOKEN).toBeUndefined();
+    expect(ignored).toEqual(['GITHUB_REPO_STATS_SPEC_TOKEN']);
   });
 
   it('silently ignores a missing file', () => {
-    expect(() => loadDotEnv(join(TMP_DIR, 'nope.env'))).not.toThrow();
+    expect(loadDotEnv(join(TMP_DIR, 'nope.env'))).toEqual([]);
   });
 });

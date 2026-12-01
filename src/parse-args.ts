@@ -10,6 +10,8 @@ export interface CliOptions {
   json: boolean;
   color: boolean;
   cache: boolean;
+  help: boolean;
+  version: boolean;
 }
 
 const REPO_PATTERN = /^([\w.-]+)\/([\w.-]+)$/;
@@ -46,13 +48,30 @@ export function parseCliArgs(argv: string[]): CliOptions {
         json: { type: 'boolean', default: false },
         'no-color': { type: 'boolean', default: false },
         'no-cache': { type: 'boolean', default: false },
+        help: { type: 'boolean', short: 'h', default: false },
+        version: { type: 'boolean', short: 'v', default: false },
       },
     });
   } catch (error) {
     throw new UsageError(errorMessage(error));
   }
 
+  const help = parsed.values.help === true;
+  const version = parsed.values.version === true;
   const [repoArgument] = parsed.positionals;
+
+  if (help || version) {
+    return {
+      owner: '',
+      repo: '',
+      json: false,
+      color: true,
+      cache: true,
+      help,
+      version,
+    };
+  }
+
   if (!repoArgument) {
     throw new UsageError('Missing repository argument');
   }
@@ -65,5 +84,7 @@ export function parseCliArgs(argv: string[]): CliOptions {
     json: parsed.values.json === true,
     color: parsed.values['no-color'] !== true,
     cache: parsed.values['no-cache'] !== true,
+    help: false,
+    version: false,
   };
 }

@@ -78,15 +78,14 @@ Without a token the tool uses the anonymous GitHub API limit (60 requests/hour).
 GITHUB_TOKEN=ghp_xxx github-repo-stats <owner>/<repo>
 ```
 
-Alternatively, put the token in a `.env` file in the current working directory (see `.env.example`):
+Alternatively, put the token in a `.env` file in the current working directory:
 
 ```bash
-cp .env.example .env
-# edit .env and set GITHUB_TOKEN
+echo 'GITHUB_TOKEN=ghp_xxx' > .env
 github-repo-stats <owner>/<repo>
 ```
 
-Variables already present in the shell environment take precedence over the `.env` file.
+Only `GITHUB_TOKEN` is read from `.env`; every other variable in it is ignored. A token already present in the shell environment takes precedence over the `.env` file.
 
 ### Required token permissions
 
@@ -111,13 +110,15 @@ GITHUB_TOKEN=$(gh auth token) github-repo-stats <owner>/<repo>
 
 ## GitHub Enterprise
 
-Set the `GITHUB_API_URL` environment variable (or put it in `.env`) to point the tool at a GitHub Enterprise instance:
+Set the `GITHUB_API_URL` environment variable to point the tool at a GitHub Enterprise instance:
 
 ```bash
 GITHUB_API_URL=https://github.mycompany.com/api/v3 github-repo-stats <owner>/<repo>
 ```
 
 When the variable is not set, the tool talks to `https://api.github.com`.
+
+`GITHUB_API_URL` is read only from the shell environment, never from `.env`: the token is sent to that address, and a `.env` file in the current directory may come from a cloned repository you do not control. A `GITHUB_API_URL` found in `.env` is ignored with a warning.
 
 > [!NOTE]
 >
